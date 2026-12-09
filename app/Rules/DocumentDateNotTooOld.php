@@ -31,13 +31,25 @@ class DocumentDateNotTooOld implements DataAwareRule, ValidationRule
     }
 
     /**
-     * Reject document dates older than the company-configured minimum.
-     * Skips silently when the value is empty, the company cannot be resolved,
-     * or the company has no restriction configured.
+     * Reject document dates in the future, for every company, and dates older than
+     * the company-configured minimum. The minimum is skipped when the company cannot
+     * be resolved or has no restriction configured.
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (empty($value)) {
+            return;
+        }
+
+        try {
+            $date = CarbonImmutable::parse($value)->startOfDay();
+        } catch (\Exception) {
+            return;
+        }
+
+        if ($date->gt(CarbonImmutable::today())) {
+            $fail('La fecha del documento no puede ser futura.');
+
             return;
         }
 
@@ -50,12 +62,6 @@ class DocumentDateNotTooOld implements DataAwareRule, ValidationRule
         $minDate = $company->minDocumentDate();
 
         if ($minDate === null) {
-            return;
-        }
-
-        try {
-            $date = CarbonImmutable::parse($value)->startOfDay();
-        } catch (\Exception) {
             return;
         }
 
